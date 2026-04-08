@@ -1,0 +1,19 @@
+# Reads 
+reads/
+
+# Référence
+reference/
+
+# Fichiers binaires Snippy
+results/**/*.bam
+results/**/*.bam.bai
+results/**/*.vcf.gz
+results/**/*.vcf.gz.csi
+results/**/*.aligned.fa
+results/**/*.consensus.fa
+results/**/*.consensus.subs.fa
+results/**/reference/
+
+# Fichiers temporaires
+*.tmp
+__pycache__/

@@ -1,0 +1,8 @@
+DateTime	2026-04-08T14:59:48
+ReadFiles	/home/moumouh/sars-pipeline/reads/SRR15607266_1.fastq.gz /home/moumouh/sars-pipeline/reads/SRR15607266_2.fastq.gz
+Reference	/home/moumouh/sars-pipeline/reference/reference.fasta
+ReferenceSize	30499
+Software	snippy 4.0.2
+Variant-DEL	3
+Variant-SNP	32
+VariantTotal	35
