@@ -1,229 +1,194 @@
-# 🧬 SARS-CoV-2 Variant Calling Pipeline
+# 🧬 Drug-Target Interaction Analysis
+Predicting the binding interaction between Nirmatrelvir and the SARS-CoV-2 Main Protease using molecular docking, validated against experimental crystallographic data.
 
-> Identifying genomic mutations in a Delta isolate vs. the Wuhan-Hu-1 reference genome using a reproducible NGS pipeline.
-
-**Tools:** Snippy · BWA-MEM · Freebayes · Python · Pandas · Matplotlib · Conda  
-**Data:** SRR15607266 (Delta B.1.617.2) · Illumina MiSeq · NCBI SRA  
+**Tools:** AutoDock Vina · RDKit · OpenBabel · PyMOL · Python · NumPy · Matplotlib · Conda  
+**Data:** PDB 7VH8 · Nirmatrelvir (PF-07321332) · PubChem CID 145643423
 
 ---
 
 ## Biological Question
+How does Nirmatrelvir (the active compound in Paxlovid) bind to the SARS-CoV-2 Main Protease (Mpro/3CLpro), and can we computationally reproduce its experimental binding pose?
 
-> Which mutations differentiate a SARS-CoV-2 Delta isolate (B.1.617.2)
-> from the original Wuhan-Hu-1 reference genome (NC_045512.2)?
-
-This type of analysis is used in genomic surveillance programs such as the one
-conducted by the **Institut Pasteur d'Algérie (IPA)**, which has analyzed
-449 complete genomic sequences from Algerian isolates.
+This type of analysis is central to **structure-based drug discovery** — the computational approach used by Pfizer to design Nirmatrelvir in the first place, and now used by research teams worldwide to identify new inhibitors against emerging variants.
 
 ---
 
 ## How the Pipeline Works
+The pipeline takes the 3D crystal structure of Mpro, removes the co-crystallized ligand, prepares both protein and ligand independently, runs molecular docking, and validates the result against the original crystal pose.
+Crystal Structure (7VH8)        Mpro + Nirmatrelvir (co-crystal)
+↓
+Clean Receptor               Remove water, DMSO, ligand (4WI)
+↓
+Prepare Ligand               SMILES → 3D structure → MMFF optimization
+↓
+Define Docking Box           Center on active site (Cys145/His41)
+↓
+AutoDock Vina                9 poses generated, affinity scored
+↓
+Python Analysis              Parse scores → CSV + binding chart
+↓
+PyMOL Visualization          3D binding site image
+↓
+RMSD Validation              Compare docked pose vs crystal pose
 
-The pipeline takes raw Illumina sequencing reads and compares them to the reference genome to find every position where the sample differs — these differences are called **variants**.
-
-```
-Raw Reads (R1 + R2)          1,264,290 paired-end reads
-        ↓
-   BWA-MEM Alignment         Each read mapped to its position on NC_045512.2
-        ↓
-   BAM file                  Stack of aligned reads at every genome position
-        ↓
-   Freebayes Genotyping       Position-by-position comparison vs. reference
-        ↓
-   VCF / TAB output          List of confirmed variants with quality scores
-        ↓
-   Python Script              Parsing + statistics + visualization
-        ↓
-   CSV + PNG                 variants_summary.csv · variant_map.png
-```
-
-### What happens at each position
-
-At every base of the 29,903 bp genome, Freebayes counts how many reads
-agree with the reference and how many disagree:
-
-```
-Position 23,403 — Reference: A
-  ├── 2,944 reads say: G  (100%) ← variant confirmed
-  └──     0 reads say: A  (  0%)
-  → SNP called: A → G  (D614G mutation)
-
-Position 15,000 — Reference: C
-  ├── 1,998 reads say: C  (99.9%) ← matches reference
-  └──     2 reads say: T  ( 0.1%) ← sequencing error
-  → No variant called
-```
+### What happens at the active site
+At every step of the docking, Vina evaluates how well the ligand fits inside the catalytic pocket of Mpro:
+Active site — Cys145/His41 catalytic dyad
+Pose 1 : affinity = -6.813 kcal/mol
+├── Cys145 : covalent-like contact with nitrile warhead ✅
+├── Glu166 : hydrogen bond with lactam NH ✅
+└── His163 : hydrogen bond with hydroxyl group ✅
+→ Best binding pose — RMSD 1.295 Å from crystal ✅
+Pose 9 : affinity = -5.948 kcal/mol
+└── Ligand shifted ~4.5 Å from best pose
+→ Suboptimal orientation
 
 ---
 
 ## Results
 
 ### Summary
-
 | Metric | Value |
-|---|---|
-| Reference genome | NC_045512.2 · Wuhan-Hu-1 · 29,903 bp |
-| Sample | SRR15607266 · Delta B.1.617.2 |
-| Total reads | 1,264,290 pairs |
-| Tool | Snippy 4.0.2 |
-| **Total variants** | **35** |
-| SNPs | 32 |
-| Deletions | 3 |
-| Insertions | 0 |
+|--------|-------|
+| Target protein | Mpro/3CLpro · SARS-CoV-2 · 306 residues |
+| Ligand | Nirmatrelvir (PF-07321332) · 52 atoms · 9 rotatable bonds |
+| Crystal reference | PDB 7VH8 · resolution 1.8 Å |
+| Docking engine | AutoDock Vina 1.2.0 |
+| Best affinity score | **-6.813 kcal/mol** |
+| Poses generated | 9 |
+| RMSD vs crystal | **1.295 Å** |
+| Validation | ✅ Docking validated (RMSD < 2.0 Å) |
 
-### Variant Map
+### Binding Affinity Scores
+| Mode | Affinity (kcal/mol) | RMSD l.b. (Å) | RMSD u.b. (Å) |
+|------|-------------------|---------------|---------------|
+| **1** ⭐ | **-6.813** | 0.000 | 0.000 |
+| 2 | -6.631 | 2.721 | 5.959 |
+| 3 | -6.611 | 1.268 | 1.654 |
+| 4 | -6.535 | 2.002 | 5.523 |
+| 5 | -6.420 | 2.009 | 6.871 |
+| 6 | -6.324 | 2.115 | 3.280 |
+| 7 | -6.302 | 2.071 | 5.350 |
+| 8 | -6.102 | 2.257 | 5.070 |
+| 9 | -5.948 | 4.509 | 8.066 |
 
-![Variant Map](results/SRR15607266/variant_map.png)
+### Binding Site Visualization
+![Binding Site](results/binding_site.png)
 
-> 🔵 Blue dots = SNPs (32) · 🔴 Red triangles = Deletions (3)  
-> 🟡 Orange region = Spike protein (positions 21,563–25,384)
+🔵 Light blue = Mpro backbone · 🟠 Salmon = Active site residues · 🩵 Cyan = All 9 poses · 💛 Yellow dashes = Hydrogen bonds
 
-### Key Variants
+---
 
-| Position | REF | ALT | Type | Gene | Biological Significance |
-|---|---|---|---|---|---|
-| 23,403 | A | G | SNP | Spike | **D614G** — increases transmissibility in all post-2020 variants |
-| 22,028 | GAGTTCA | G | DEL | Spike NTD | 6 bp deletion — **Delta signature**, antibody evasion |
-| 23,604 | C | G | SNP | Spike RBD | **P681R** — enhances cell fusion, Delta hallmark |
-| 21,987 | G | A | SNP | Spike NTD | NTD region mutation |
-| 28,247 | AGATTTC | A | DEL | N protein | Nucleocapsid — **Delta signature** |
-| 28,270 | TA | T | DEL | N protein | Nucleocapsid deletion |
+## Biological Interpretation
 
-### Biological Interpretation
+The docking results are fully consistent with the known binding mode of Nirmatrelvir inside Mpro:
 
-The 35 variants identified are fully consistent with the known mutational
-profile of the **Delta variant (B.1.617.2)**:
+**Active site architecture** — Mpro has a well-defined catalytic pocket formed by the Cys145/His41 dyad. Cys145 acts as a nucleophile that normally attacks peptide bonds in viral polyproteins. Nirmatrelvir exploits this reactivity by presenting a **nitrile warhead** (C≡N) that mimics the natural substrate.
 
-- **D614G (pos. 23,403)** — Universal in all post-2020 variants. Stabilizes
-  the open conformation of the RBD domain, significantly increasing
-  ACE2 receptor binding and viral transmissibility.
+**-6.813 kcal/mol** — This score is consistent with values reported in the literature for Nirmatrelvir docked against Mpro using AutoDock Vina (typically -6 to -9 kcal/mol depending on the protocol). The spread across all 9 poses is only 0.865 kcal/mol, indicating high convergence — Vina consistently finds the same binding region.
 
-- **6 bp deletion at pos. 22,028** — In the NTD domain of the Spike protein.
-  A molecular signature of Delta, associated with evasion of class 1/2
-  neutralizing antibodies.
+**RMSD 1.295 Å** — Our computationally predicted pose is only 1.295 Å away from the experimentally determined crystal pose. This is well below the 2.0 Å threshold used in computational drug discovery to validate a docking protocol. It confirms that our simulation correctly reproduces the real molecular interaction.
 
-- **P681R (pos. 23,604)** — At the furin cleavage site of Spike.
-  Enhances proteolytic processing and membrane fusion efficiency —
-  a key driver of Delta's increased pathogenicity.
-
-- **Deletions at pos. 28,247 and 28,270** — In the N (Nucleocapsid) protein.
-  Delta signatures that can interfere with some diagnostic assays.
+**Key interactions identified :**
+- Hydrogen bonds with **Glu166**, **His163**, **Asn142** — the oxazoline and lactam groups of Nirmatrelvir
+- Hydrophobic contacts with **Met49**, **Met165**, **Pro168** — the cyclopropane and trifluoromethyl groups
+- Covalent-like contact with **Cys145** — the nitrile warhead
 
 ---
 
 ## Project Structure
-
-```
-sars-variant-pipeline/
+drug-target-analysis/
 │
-├── README.md                          ← this file
-├── environment.yml                    ← reproducible conda environment
+├── README.md                       ← this file
+├── config/
+│   └── config.txt                  ← AutoDock Vina parameters + box coordinates
 │
-├── scripts/
-│   └── summarize_variants.py          ← variant parsing + visualization
+├── data/
+│   └── 7VH8.pdb                    ← crystal structure (Mpro + Nirmatrelvir)
 │
-├── reads/                             ← raw reads (not tracked by git)
-│   ├── SRR15607266_1.fastq.gz
-│   └── SRR15607266_2.fastq.gz
+├── results/
+│   └── binding_site.png            ← 3D visualization of docking result
 │
-├── reference/                         ← reference genome (not tracked)
-│   └── reference.fasta
-│
-└── results/
-    └── SRR15607266/
-        ├── SRR15607266.vcf            ← all variants (standard VCF format)
-        ├── SRR15607266.tab            ← human-readable variant table
-        ├── SRR15607266.txt            ← Snippy summary report
-        ├── SRR15607266.bam            ← aligned reads
-        ├── SRR15607266.html           ← Snippy visual report
-        ├── variants_summary.csv       ← parsed CSV output
-        └── variant_map.png            ← variant visualization
-```
+└── scripts/
+├── run_pipeline.sh             ← run full pipeline in one command
+├── prepare_receptor.py         ← clean PDB, remove ligand/water
+├── prepare_ligand.py           ← download + optimize Nirmatrelvir
+├── get_box_center.py           ← compute binding box coordinates
+├── analyze_results.py          ← parse scores + generate plots
+├── visualize_docking.py        ← generate PyMOL binding site image
+└── calculate_rmsd.py           ← validate docking vs crystal
 
 ---
 
 ## Reproduce This Analysis
 
-### Requirements
+**Requirements**  
+Linux or WSL2 (Ubuntu 22.04 / 24.04) · Miniconda
 
-- Linux or WSL2 (Ubuntu 22.04 / 24.04)
-- Miniconda
-
-### 1 — Set up the environment
-
+**1 — Set up the environment**
 ```bash
-git clone https://github.com/moumouh6/sars-variant-pipeline
-cd sars-variant-pipeline
+git clone https://github.com/moumouh6/drug-target-analysis
+cd drug-target-analysis
 
-conda env create -f environment.yml
-conda activate sars-pipeline
-pip install pandas matplotlib
+conda create -n drug-docking -c conda-forge -c bioconda \
+  python=3.10 rdkit pymol-open-source openbabel -y
+conda activate drug-docking
+conda install -c conda-forge vina -y
 ```
 
-### 2 — Download the data
-
+**2 — Run the full pipeline**
 ```bash
-# Reference genome (Wuhan-Hu-1)
-wget "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=nuccore&id=NC_045512.2&rettype=fasta" \
-     -O reference/reference.fasta
-
-# Raw reads from EBI ENA
-wget ftp://ftp.sra.ebi.ac.uk/vol1/fastq/SRR156/066/SRR15607266/SRR15607266_1.fastq.gz \
-     -O reads/SRR15607266_1.fastq.gz
-
-wget ftp://ftp.sra.ebi.ac.uk/vol1/fastq/SRR156/066/SRR15607266/SRR15607266_2.fastq.gz \
-     -O reads/SRR15607266_2.fastq.gz
-```
-
-### 3 — Run Snippy
-
-```bash
-snippy \
-  --ref reference/reference.fasta \
-  --R1 reads/SRR15607266_1.fastq.gz \
-  --R2 reads/SRR15607266_2.fastq.gz \
-  --outdir results/SRR15607266 \
-  --prefix SRR15607266 \
-  --cpus 2
-```
-
-### 4 — Parse and visualize
-
-```bash
-python scripts/summarize_variants.py
+bash scripts/run_pipeline.sh
 ```
 
 ---
 
-##  Tools & Versions
-
+## Tools & Versions
 | Tool | Version | Role |
-|---|---|---|
-| Snippy | 4.0.2 | Pipeline wrapper — alignment + variant calling |
-| BWA-MEM | bundled | Read alignment to reference genome |
-| Freebayes | bundled | Bayesian variant genotyping |
-| Samtools | bundled | BAM file processing |
-| Python | 3.x | Result parsing and visualization |
-| Pandas | latest | Tabular data manipulation |
-| Matplotlib | latest | Plot generation |
-| Conda / Bioconda | latest | Environment management |
+|------|---------|------|
+| AutoDock Vina | 1.2.0 | Molecular docking engine |
+| RDKit | latest | Ligand 3D generation & MMFF optimization |
+| OpenBabel | latest | Chemical format conversion (SDF → PDBQT) |
+| PyMOL | open-source | 3D molecular visualization |
+| NumPy | latest | RMSD calculation |
+| Pandas + Matplotlib | latest | Score parsing and visualization |
+| Conda / conda-forge | latest | Environment management |
 
 ---
 
 ## Scientific Context
+This project is directly connected to the bioinformatics needs of structural biology and drug discovery research in Algeria:
 
-This pipeline reproduces the core analysis used in SARS-CoV-2 genomic
-surveillance programs in Algeria:
+The **Institut Pasteur d'Algérie (IPA)** conducts SARS-CoV-2 genomic surveillance and has analyzed 449 complete genomic sequences from Algerian isolates. Understanding how antiviral drugs interact with viral proteins is the natural next step after variant identification — bridging genomics and structural biology.
 
-- The **Institut Pasteur d'Algérie (IPA)** is the national reference laboratory
-  for SARS-CoV-2 genomic surveillance and has analyzed **449 complete genomic
-  sequences** from Algerian isolates using bioinformatics tools.
+In **February 2026**, the IPA commissioned Algeria's first MiSeq i100 System next-generation sequencer. As new variants are sequenced, drug-target interaction analyses like this one become essential to evaluate whether existing antivirals like Nirmatrelvir remain effective against emerging mutations in Mpro.
 
-- In February 2026, the IPA commissioned Algeria's first **MiSeq i100 System**
-  next-generation sequencer, opening new capacity for genomic data production
-  that requires exactly this type of bioinformatics analysis.
+Globally, Nirmatrelvir resistance mutations in Mpro (such as E166V and L50F) have already been reported in immunocompromised patients — making computational docking a critical tool for anticipating resistance before it spreads.
 
-- The IPA is a partner in **PerMediNA** — a precision medicine initiative
-  for the Maghreb region funded by the French Ministry of Foreign Affairs.
+---
 
+## Scientific References
+- **Crystal structure** : PDB 7VH8 — Mpro/3CLpro in complex with PF-07321332
+- **AutoDock Vina 1.2.0** : Eberhardt et al., *J. Chem. Inf. Model.* (2021) — [DOI](https://doi.org/10.1021/acs.jcim.1c00203)
+- **Nirmatrelvir discovery** : Owen et al., *Science* (2021) — [DOI](https://doi.org/10.1126/science.abl4784)
+- **Mpro as drug target** : Jin et al., *Nature* (2020) — [DOI](https://doi.org/10.1038/s41586-020-2223-y)
+- **Nirmatrelvir resistance** : Iketani et al., *Nature* (2023) — [DOI](https://doi.org/10.1038/s41586-022-05514-2)
+
+---
+
+## Related Project
+This project is part of a SARS-CoV-2 bioinformatics portfolio :
+
+| Project | Description |
+|---------|-------------|
+| [sars-variant-pipeline](https://github.com/moumouh6/sars-variant-pipeline) | NGS variant calling — identifying mutations in the Spike protein of a Delta isolate |
+| **drug-target-analysis** | Molecular docking — predicting how Nirmatrelvir inhibits the SARS-CoV-2 main protease |
+
+> *"I identified SARS-CoV-2 mutations → I analyzed how a drug blocks the virus"*  
+> Two complementary angles on the same pathogen — genomics meets structural biology.
+
+---
+
+**Mohamed-Alem** — M1 Bioinformatics, USTHB Algiers  
+[![GitHub](https://img.shields.io/badge/GitHub-moumouh6-black?logo=github)](https://github.com/moumouh6)
+[![LinkedIn](https://img.shields.io/badge/LinkedIn-Mohamed--Alem-blue?logo=linkedin)](https://linkedin.com/in/Mohamed-Alem)
